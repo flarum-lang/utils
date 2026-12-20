@@ -38,6 +38,23 @@ return [
 ];
 ```
 
+The locale code, title and text direction should be set on the extender, the same way as in `Flarum\Extend\LanguagePack`
+(declaring them in `composer.json` as `extra.flarum-locale` is deprecated since Flarum 2.1 and will be removed in Flarum 3.0):
+
+```php
+return [
+    (new FlarumLang\Utils\Extend\LanguagePackWithVariants([
+        'variants' => [
+          'informal' => 'Informal',
+          'formal' => 'Formal',
+        ],
+    ]))
+        ->code('pl')
+        ->title('Polski')
+        ->direction('ltr'), // optional, "ltr" or "rtl"
+];
+```
+
 
 ## Links
 

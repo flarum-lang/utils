@@ -36,6 +36,9 @@ class LanguagePackWithVariants implements ExtenderInterface, LifecycleInterface 
 	private $variants;
 	private $defaultVariant;
 	private $label;
+	private $code;
+	private $title;
+	private $direction;
 
 	public function __construct(array $config, string $path = '/locale') {
 		$this->path = $path;
@@ -45,6 +48,33 @@ class LanguagePackWithVariants implements ExtenderInterface, LifecycleInterface 
 		$this->variants = $config['variants'];
 		$this->defaultVariant = $config['defaultVariant'] ?? reset($config['variants']);
 		$this->label = $config['label'] ?? 'Variant';
+	}
+
+	/**
+	 * The locale code, such as "en" or "pt-BR".
+	 */
+	public function code(string $code): self {
+		$this->code = $code;
+
+		return $this;
+	}
+
+	/**
+	 * The language's name, written in that language.
+	 */
+	public function title(string $title): self {
+		$this->title = $title;
+
+		return $this;
+	}
+
+	/**
+	 * The direction the language is written in: "ltr" or "rtl". Defaults to "ltr" when not set.
+	 */
+	public function direction(string $direction): self {
+		$this->direction = $direction;
+
+		return $this;
 	}
 
 	public function extend(Container $container, ?Extension $extension = null): void {
@@ -64,19 +94,34 @@ class LanguagePackWithVariants implements ExtenderInterface, LifecycleInterface 
 			'options' => $this->variants,
 			'default' => $this->defaultVariant,
 		]);
-		(new LanguagePack("{$this->path}/$variant"))->extend($container, $extension);
+		$this->createLanguagePack("{$this->path}/$variant")->extend($container, $extension);
+		$locale = $this->code ?? $extension->composerJsonAttribute('extra.flarum-locale.code');
 		(new Event())
-			->listen(Saved::class, function (Saved $event) use ($container, $configKey, $extension) {
+			->listen(Saved::class, function (Saved $event) use ($container, $configKey, $locale) {
 				foreach ($event->settings as $setting => $value) {
 					if ($setting === $configKey) {
 						$container->make('flarum.locales')->clearCache();
-						$locale = $extension->composerJsonAttribute('extra.flarum-locale.code');
 						$container->make('flarum.assets.forum')->makeLocaleJs($locale)->flush();
 						$container->make('flarum.assets.admin')->makeLocaleJs($locale)->flush();
 					}
 				}
 			})
 			->extend($container, $extension);
+	}
+
+	private function createLanguagePack(string $path): LanguagePack {
+		$pack = new LanguagePack($path);
+		if ($this->code !== null) {
+			$pack->code($this->code);
+		}
+		if ($this->title !== null) {
+			$pack->title($this->title);
+		}
+		if ($this->direction !== null) {
+			$pack->direction($this->direction);
+		}
+
+		return $pack;
 	}
 
 	public function onEnable(Container $container, Extension $extension): void {
